@@ -15,6 +15,7 @@ import solutions.laxmi.nowline.presentation.MainActivity
 import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeFormatter
+import kotlin.random.Random
 
 class LifeTrackerComplicationService : ComplicationDataSourceService() {
 
@@ -25,88 +26,27 @@ class LifeTrackerComplicationService : ComplicationDataSourceService() {
         val prefs = getSharedPreferences("nowline_prefs", Context.MODE_PRIVATE)
         val birthdate = prefs.getString("birthdate", null)
 
-        if (birthdate == null) {
-            // If no birthdate set, show placeholder
-            listener.onComplicationData(
-                when (request.complicationType) {
-                    ComplicationType.SHORT_TEXT -> {
-                        ShortTextComplicationData.Builder(
-                            text = PlainComplicationText.Builder("--").build(),
-                            contentDescription = PlainComplicationText.Builder("No birthdate set").build()
-                        ).build()
-                    }
-                    ComplicationType.LONG_TEXT -> {
-                        LongTextComplicationData.Builder(
-                            text = PlainComplicationText.Builder("Set birthdate").build(),
-                            contentDescription = PlainComplicationText.Builder("No birthdate set").build()
-                        ).build()
-                    }
-                    else -> null
-                }
-            )
-            return
-        }
-
-        val elapsed = calculateElapsed(birthdate)
-        val tapIntent = PendingIntent.getActivity(
-            this, 0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+        val tapIntent = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
         val complicationData = if (birthdate == null) {
-            when (request.complicationType) {
-                ComplicationType.SHORT_TEXT ->
-                    ShortTextComplicationData.Builder(
-                        text = PlainComplicationText.Builder("--").build(),
-                        contentDescription = PlainComplicationText.Builder("No birthdate set").build()
-                    )
-                        .setTapAction(tapIntent)
-                        .build()
-
-                ComplicationType.LONG_TEXT ->
-                    LongTextComplicationData.Builder(
-                        text = PlainComplicationText.Builder("Set birthdate").build(),
-                        contentDescription = PlainComplicationText.Builder("No birthdate set").build()
-                    )
-                        .setTapAction(tapIntent)
-                        .build()
-
-                else -> null
-            }
-        } else {
-            val elapsed = calculateElapsed(birthdate)
-            when (request.complicationType) {
-                ComplicationType.SHORT_TEXT ->
-                    ShortTextComplicationData.Builder(
-                        text = PlainComplicationText.Builder(elapsed.short).build(),
-                        contentDescription = PlainComplicationText.Builder("Life elapsed: $elapsed").build()
-                    )
-                        .setTitle(PlainComplicationText.Builder("⏳").build())
-                        .setTapAction(tapIntent)
-                        .build()
-
-                ComplicationType.LONG_TEXT ->
-                    LongTextComplicationData.Builder(
-                        text = PlainComplicationText.Builder(elapsed.long).build(),
-                        contentDescription = PlainComplicationText.Builder("Life elapsed: $elapsed").build()
-                    )
-                        .setTitle(PlainComplicationText.Builder("Life Passed").build())
-                        .setTapAction(tapIntent)
-                        .build()
-
-                else -> null
-            }
+            getPreviewContent(request.complicationType)
         }
-
+        else {
+            val elapsed = calculateElapsed(birthdate)
+            getPreviewContent(request.complicationType,elapsed);
+        }
         listener.onComplicationData(complicationData)
     }
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? {
+        return getPreviewContent(type);
+    }
+
+    private fun getPreviewContent(type: ComplicationType,elapsedTime: ElapsedTime?=null):ComplicationData?{
         return when (type) {
             ComplicationType.SHORT_TEXT -> {
                 ShortTextComplicationData.Builder(
-                    text = PlainComplicationText.Builder("25y 6m").build(),
+                    text = PlainComplicationText.Builder(if(elapsedTime?.short!=null) elapsedTime.short else "25y 6m").build(),
                     contentDescription = PlainComplicationText.Builder("Life elapsed preview").build()
                 )
                     .setTitle(PlainComplicationText.Builder("⏳").build())
@@ -114,7 +54,7 @@ class LifeTrackerComplicationService : ComplicationDataSourceService() {
             }
             ComplicationType.LONG_TEXT -> {
                 LongTextComplicationData.Builder(
-                    text = PlainComplicationText.Builder("25y 6m 15d").build(),
+                    text = PlainComplicationText.Builder(if(elapsedTime?.short!=null) elapsedTime.long else "25y 6m 15d").build(),
                     contentDescription = PlainComplicationText.Builder("Life elapsed preview").build()
                 )
                     .setTitle(PlainComplicationText.Builder("Life Passed").build())

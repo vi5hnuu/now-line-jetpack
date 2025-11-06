@@ -36,14 +36,6 @@
                 android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
                 android:value="60" />
         </service>
-        <activity
-            android:name=".presentation.LifeTrackerConfigActivity"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="solutions.laxmi.nowline.CONFIG_COMPLICATION_PROVIDER" />
-                <category android:name="androidx.wear.watchface.complications.category.PROVIDER_CONFIG" />
-            </intent-filter>
-        </activity>
 
         <uses-library
             android:name="com.google.android.wearable"
