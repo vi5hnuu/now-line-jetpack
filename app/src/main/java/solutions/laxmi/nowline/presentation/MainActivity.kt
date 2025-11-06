@@ -11,13 +11,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.MaterialTheme
@@ -40,6 +46,8 @@ import java.time.Period
 import java.time.format.DateTimeFormatter
 import androidx.wear.compose.material.*
 import solutions.laxmi.nowline.presentation.core.updateLifeTrackerComplication
+import androidx.core.content.edit
+import java.time.YearMonth
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,7 +86,7 @@ fun LifeTrackerScreen() {
 
     if (birthdate == null) {
         BirthdatePicker { selectedDate ->
-            prefs.edit().putString("birthdate", selectedDate).apply()
+            prefs.edit { putString("birthdate", selectedDate) }
             birthdate = selectedDate
 
             // ✅ Update the complication when birthdate is saved
@@ -87,19 +95,22 @@ fun LifeTrackerScreen() {
     } else {
         val elapsed = remember(birthdate) { calculateElapsed(birthdate!!) }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("⏳ Life Passed")
-            Spacer(Modifier.height(4.dp))
-            Text(elapsed, color = Color.Cyan)
+        Box(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+            Column(modifier = Modifier.fillMaxSize().padding(vertical =16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("⏳ Now Line")
+                Box(modifier = Modifier.fillMaxHeight(0.7f),contentAlignment = Alignment.Center) {
+                    Text(elapsed, color = Color.Cyan)
+                }
 
-            Spacer(Modifier.height(12.dp))
-            Button(onClick = {
-                // Optional: Allow user to reset birthdate
-                prefs.edit().remove("birthdate").apply()
-                birthdate = null
-                context.updateLifeTrackerComplication()
-            }) {
-                Text("Reset")
+                Button(modifier = Modifier.height(32.dp),onClick = {
+                    prefs.edit { remove("birthdate") }
+                    birthdate = null
+                    context.updateLifeTrackerComplication()
+                }) {
+                    Text("Reset", style = TextStyle.Default)
+                }
             }
         }
     }
@@ -107,31 +118,53 @@ fun LifeTrackerScreen() {
 
 @Composable
 fun BirthdatePicker(onDateSelected: (String) -> Unit) {
-    val years = remember { (1950..2025).map { it.toString() } }
+    val years = remember { (1950..LocalDate.now().year).map { it.toString() } }
     val months = remember { (1..12).map { it.toString().padStart(2, '0') } }
-    val days = remember { (1..31).map { it.toString().padStart(2, '0') } }
 
-    val yearState = rememberPickerState(initialNumberOfOptions = years.size, initiallySelectedOption = years.indexOf("2000").coerceAtLeast(0))
+    val yearState = rememberPickerState(
+        initialNumberOfOptions = years.size,
+        initiallySelectedOption = years.indexOf("2000").coerceAtLeast(0)
+    )
     val monthState = rememberPickerState(initialNumberOfOptions = months.size)
-    val dayState = rememberPickerState(initialNumberOfOptions = days.size)
 
-    // ✅ Use a fixed height or fillMaxHeight with constrained parent
+    // Calculate days based on selected month and year
+    val daysInMonth = remember(yearState.selectedOption, monthState.selectedOption) {
+        val year = years[yearState.selectedOption].toInt()
+        val month = months[monthState.selectedOption].toInt()
+        YearMonth.of(year, month).lengthOfMonth()
+    }
+
+    val days = remember(daysInMonth) { (1..daysInMonth).map { it.toString().padStart(2, '0') } }
+
+    val dayState = rememberPickerState(
+        initialNumberOfOptions = days.size,
+        initiallySelectedOption = 0
+    )
+
+    // Adjust day if it exceeds the new month's max days
+    LaunchedEffect(daysInMonth) {
+        if (dayState.selectedOption >= daysInMonth) {
+            dayState.scrollToOption(daysInMonth - 1)
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .padding(24.dp)
             .background(MaterialTheme.colors.background),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Select Birthdate", color = Color.White)
-            Spacer(Modifier.height(8.dp))
+            Text("Your DOB", color = Color.White)
 
-            // Restrict picker height explicitly to prevent "height should be bounded"
-            androidx.compose.foundation.layout.Row(
-                modifier = Modifier.height(120.dp), // ✅ bounded height
+            Row(
+                modifier = Modifier.fillMaxHeight(0.7f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Picker(
@@ -150,7 +183,7 @@ fun BirthdatePicker(onDateSelected: (String) -> Unit) {
                 ) { Text(days[it]) }
             }
 
-            Spacer(Modifier.height(12.dp))
+
             Button(onClick = {
                 val selectedDate = "${years[yearState.selectedOption]}-${months[monthState.selectedOption]}-${days[dayState.selectedOption]}"
                 onDateSelected(selectedDate)
